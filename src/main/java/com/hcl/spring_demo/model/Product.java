@@ -1,8 +1,16 @@
-﻿package com.hcl.spring_demo.model;
 
+package com.hcl.spring_demo.model;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "items")
 public class Product {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
+
     private String name;
     private int quantity;
     private double price;
