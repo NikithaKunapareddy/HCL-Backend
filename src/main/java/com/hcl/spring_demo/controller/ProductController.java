@@ -1,17 +1,15 @@
 package com.hcl.spring_demo.controller;
 
+import com.hcl.spring_demo.exception.InvalidProductException;
+import com.hcl.spring_demo.exception.ProductNotFoundException;
 import com.hcl.spring_demo.model.Product;
 import com.hcl.spring_demo.repository.ProductRepository;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/products")
@@ -25,15 +23,7 @@ public class ProductController {
 
     // Create product
     @PostMapping
-    public ResponseEntity<?> save(@Valid @RequestBody Product product, BindingResult result) {
-        if (result.hasErrors()) {
-            Map<String, String> errors = new HashMap<>();
-            result.getFieldErrors().forEach(error ->
-                    errors.put(error.getField(), error.getDefaultMessage())
-            );
-            return ResponseEntity.badRequest().body(errors);
-        }
-
+    public ResponseEntity<Product> save(@Valid @RequestBody Product product) {
         Product savedProduct = productRepository.save(product);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedProduct);
     }
@@ -47,17 +37,16 @@ public class ProductController {
     // Read product by ID
     @GetMapping("/{id}")
     public Product getProductById(@PathVariable Integer id) {
-        return productRepository.findById(id).orElse(null);
+        return productRepository.findById(id)
+                .orElseThrow(() -> new ProductNotFoundException("Product not found with id " + id));
     }
 
     // Update product
     @PutMapping("/{id}")
-    public Product updateProduct(@PathVariable Integer id, @RequestBody Product product) {
-        Product existingProduct = productRepository.findById(id).orElse(null);
+    public Product updateProduct(@PathVariable Integer id, @Valid @RequestBody Product product) {
+        Product existingProduct = productRepository.findById(id)
+                .orElseThrow(() -> new ProductNotFoundException("Product not found with id " + id));
 
-        if (existingProduct == null) {
-            return null;
-        }
         existingProduct.setName(product.getName());
         existingProduct.setQuantity(product.getQuantity());
         existingProduct.setPrice(product.getPrice());
@@ -67,11 +56,9 @@ public class ProductController {
     // Delete product by ID
     @DeleteMapping("/{id}")
     public String deleteProductById(@PathVariable Integer id) {
-        Product existingProduct = productRepository.findById(id).orElse(null);
+        Product existingProduct = productRepository.findById(id)
+                .orElseThrow(() -> new ProductNotFoundException("Product not found with id " + id));
 
-        if (existingProduct == null) {
-            return "Product not found";
-        }
         productRepository.delete(existingProduct);
         return "Product deleted successfully";
     }
@@ -80,40 +67,29 @@ public class ProductController {
     @PatchMapping("/{id}")
     public Product patchProduct(@PathVariable Integer id, @RequestBody Product product) {
         Product existingProduct = productRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Product not found"));
+                .orElseThrow(() -> new ProductNotFoundException("Product not found with id " + id));
 
         if (product.getName() != null) {
             if (product.getName().isBlank()) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Product name cannot be empty");
+                throw new InvalidProductException("Product name cannot be empty");
             }
             existingProduct.setName(product.getName());
         }
 
         if (product.getQuantity() != null) {
             if (product.getQuantity() < 0) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Quantity cannot be negative");
+                throw new InvalidProductException("Quantity cannot be negative");
             }
             existingProduct.setQuantity(product.getQuantity());
         }
 
         if (product.getPrice() != null) {
             if (product.getPrice() < 0) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Price cannot be negative");
+                throw new InvalidProductException("Price cannot be negative");
             }
             existingProduct.setPrice(product.getPrice());
         }
 
         return productRepository.save(existingProduct);
-    }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Map<String, String>> handleException(ResponseStatusException ex) {
-        Map<String, String> errors = new HashMap<>();
-        errors.put("message", ex.getReason());
-        return ResponseEntity.status(ex.getStatusCode()).body(errors);
     }
 }
