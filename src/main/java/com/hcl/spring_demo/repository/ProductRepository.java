@@ -10,6 +10,8 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
 
     List<Product> findByName(String name);
 
+    List<Product> findByNameContainingIgnoreCase(String name);
+
     List<Product> findByPrice(Double price);
 
     List<Product> findByNameAndPrice(@Param("name") String name, @Param("price") Double price);
